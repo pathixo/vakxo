@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-const TARGET_EPOCH = new Date("2026-12-04T00:00:00+05:30").getTime();
+const TARGET_EPOCH = new Date("2026-12-12T00:00:00+05:30").getTime();
 const emptySubscribe = () => () => {};
 
 export default function Countdown() {
