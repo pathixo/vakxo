@@ -1,5 +1,6 @@
 import EmailForm from "@/components/EmailForm";
 import Countdown from "@/components/Countdown";
+import PricingSection from "@/components/PricingSection";
 import Reveal from "@/components/Reveal";
 
 export default function Home() {
@@ -244,119 +245,7 @@ export default function Home() {
       </section>
 
       {/* ── PRICING ── */}
-      <section id="pricing" className="bg-white border-b-[8px] border-black px-5 sm:px-8 py-14 lg:py-20 lg:px-[60px]">
-        <div className="max-w-screen-xl mx-auto">
-          <Reveal>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 lg:mb-14">
-              <div>
-                <div className="font-space text-[10px] font-bold uppercase tracking-[0.15em] text-black/40 mb-4">{"// Pricing"}</div>
-                <div className="font-ranchers text-[clamp(42px,7vw,96px)] text-black uppercase leading-[0.88] drop-shadow-[4px_4px_0px_rgba(204,255,0,1)]">
-                  Pick Your<br />Power
-                </div>
-              </div>
-              <p className="max-w-[300px] text-[13px] sm:text-[14px] text-black/60 leading-[1.7] md:text-right">
-                Run local models on your machine or wait for our managed cloud. No free tier during beta.
-              </p>
-            </div>
-          </Reveal>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-            {[
-              {
-                stk: "Local — Monthly",
-                rot: "-rotate-1",
-                name: "Local Monthly",
-                price: "₹499",
-                period: "/ month",
-                desc: "Run Vakxo with your own local models. Connect Ollama, llama.cpp, and custom configs.",
-                features: [
-                  "Ollama & llama.cpp local models",
-                  "Configure models to your needs",
-                  "Full editor, terminal & browser",
-                ],
-                cta: "Available at launch",
-                dark: false,
-              },
-              {
-                stk: "Local — 3 Months",
-                rot: "rotate-1",
-                name: "Local Quarterly",
-                price: "₹1,299",
-                period: "/ 3 months · ₹433/mo",
-                desc: "Same full local-model capabilities at a discounted rate for a 3-month commitment.",
-                features: [
-                  "Everything in Local Monthly",
-                  "Ollama & llama.cpp local models",
-                  "Discounted 3-month billing",
-                ],
-                cta: "Available at launch",
-                dark: false,
-              },
-              {
-                stk: "Cloud + Local",
-                rot: "-rotate-1",
-                name: "Vakxo Cloud",
-                price: "Soon",
-                period: "Coming soon",
-                desc: "Local model usage plus managed Vakxo cloud providers — lighter, faster, better.",
-                features: [
-                  "Everything in Local plans",
-                  "Managed Vakxo cloud providers",
-                  "Lighter & faster execution",
-                ],
-                cta: "Coming soon",
-                dark: true,
-              },
-            ].map((plan) => (
-              <Reveal key={plan.name}>
-                <div
-                  className={`border-[6px] lg:border-[8px] border-black p-7 lg:p-8 flex flex-col justify-between h-full ${
-                    plan.dark ? "bg-black text-white shadow-sv" : "bg-white text-black shadow-sb"
-                  }`}
-                >
-                  <div>
-                    <span
-                      className={`inline-block bg-volt border-4 border-black px-3 py-1.5 font-space text-[9px] font-bold uppercase tracking-[0.12em] text-black shadow-s4 mb-6 ${plan.rot}`}
-                    >
-                      {plan.stk}
-                    </span>
-                    <div className="font-ranchers text-[28px] lg:text-[34px] uppercase leading-[0.95] mb-3">
-                      {plan.name}
-                    </div>
-                    <div className="flex items-baseline gap-2 mb-4">
-                      <span className={`font-ranchers text-[44px] lg:text-[52px] leading-none ${plan.dark ? "text-volt" : "text-black"}`}>
-                        {plan.price}
-                      </span>
-                      <span className={`font-space text-[11px] font-bold uppercase tracking-[0.08em] ${plan.dark ? "text-white/50" : "text-black/45"}`}>
-                        {plan.period}
-                      </span>
-                    </div>
-                    <p className={`text-[13px] leading-[1.7] mb-6 ${plan.dark ? "text-white/65" : "text-black/60"}`}>
-                      {plan.desc}
-                    </p>
-                    <ul className={`space-y-2 border-t-4 pt-4 text-[13px] font-medium ${plan.dark ? "border-white/15 text-white/80" : "border-black/10 text-black/80"}`}>
-                      {plan.features.map((feat) => (
-                        <li key={feat}>✓ {feat}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled
-                    aria-disabled="true"
-                    className={`mt-8 w-full border-4 border-black py-3.5 font-space text-[11px] font-bold uppercase tracking-[0.12em] cursor-not-allowed ${
-                      plan.dark ? "bg-white/10 text-white/45 border-white/20" : "bg-black/5 text-black/40"
-                    }`}
-                  >
-                    {plan.cta}
-                  </button>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
+      <PricingSection variant="homepage" />
 
       {/* ── WAITLIST ── */}
       <section id="waitlist" className="bg-volt border-b-[8px] border-black px-5 sm:px-8 py-16 lg:py-20 lg:px-[60px] relative overflow-hidden">
