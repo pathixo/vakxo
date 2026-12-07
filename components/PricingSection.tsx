@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { useOptionalAuth } from '@/components/AuthProvider';
 import BrutalNotice from '@/components/ui/BrutalNotice';
 import { apiFetch } from '@/lib/api';
-import { formatPrice, loadCashfree } from '@/lib/cashfree';
+import { formatDate, formatPrice, loadCashfree } from '@/lib/cashfree';
 import type {
   CreateOrderResponse,
-  CreateSubscriptionResponse,
   Plan,
+  Subscription,
   VerifyPaymentResponse,
 } from '@/types/api';
 
@@ -17,7 +17,6 @@ const LS_PHONE = 'vakxo.checkout.phone';
 
 interface PendingCheckout {
   plan: Plan;
-  mode: 'one-time' | 'recurring';
 }
 
 function getPlanMeta(plan: Plan, index: number) {
@@ -55,6 +54,7 @@ export default function PricingSection({
   const user = auth?.user ?? null;
 
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [activeSubs, setActiveSubs] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(
@@ -91,9 +91,24 @@ export default function PricingSection({
     };
   }, []);
 
-  function startPlanAction(plan: Plan, mode: 'one-time' | 'recurring') {
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    apiFetch<Subscription[]>('/api/v1/subscriptions/me/active')
+      .then((data) => {
+        if (active) setActiveSubs(data);
+      })
+      .catch(() => {
+        // Non-fatal: user can still view plans.
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  function startPlanAction(plan: Plan) {
     setFeedback(null);
-    setPendingCheckout({ plan, mode });
+    setPendingCheckout({ plan });
   }
 
   async function executeCheckout(e: React.FormEvent) {
@@ -110,7 +125,7 @@ export default function PricingSection({
     }
     localStorage.setItem(LS_PHONE, trimmedPhone);
 
-    const { plan, mode } = pendingCheckout;
+    const { plan } = pendingCheckout;
     const customerName = (name ?? user.name ?? '').trim() || undefined;
 
     setPendingCheckout(null);
@@ -118,82 +133,56 @@ export default function PricingSection({
     setFeedback(null);
 
     try {
-      if (mode === 'one-time') {
-        const order = await apiFetch<CreateOrderResponse>(
-          '/api/v1/payments/create-order',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              planId: plan.id,
-              phone: trimmedPhone,
-              name: customerName,
-            }),
-          },
-        );
+      const order = await apiFetch<CreateOrderResponse>(
+        '/api/v1/payments/create-order',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            planId: plan.id,
+            phone: trimmedPhone,
+            name: customerName,
+          }),
+        },
+      );
 
-        const Cashfree = await loadCashfree();
-        let checkoutError: string | null = null;
-        try {
-          const result = await Cashfree({ mode: order.environment }).checkout({
-            paymentSessionId: order.paymentSessionId,
-            redirectTarget: '_modal',
-          });
-          if (result?.error?.message) {
-            checkoutError = result.error.message;
-          }
-        } catch (err) {
-          checkoutError =
-            err instanceof Error ? err.message : 'Checkout was interrupted';
+      const Cashfree = await loadCashfree();
+      let checkoutError: string | null = null;
+      try {
+        const result = await Cashfree({ mode: order.environment }).checkout({
+          paymentSessionId: order.paymentSessionId,
+          redirectTarget: '_modal',
+        });
+        if (result?.error?.message) {
+          checkoutError = result.error.message;
         }
+      } catch (err) {
+        checkoutError =
+          err instanceof Error ? err.message : 'Checkout was interrupted';
+      }
 
-        const verification = await apiFetch<VerifyPaymentResponse>(
-          '/api/v1/payments/verify',
-          {
-            method: 'POST',
-            body: JSON.stringify({ orderId: order.orderId }),
-          },
-        );
+      const verification = await apiFetch<VerifyPaymentResponse>(
+        '/api/v1/payments/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({ orderId: order.orderId }),
+        },
+      );
 
-        if (verification.success) {
-          setFeedback({
-            kind: 'ok',
-            message: `Payment verified for ${plan.name}. Your access is now active.`,
-          });
-        } else {
-          setFeedback({
-            kind: 'warn',
-            message: checkoutError
-              ? `${verification.message || 'Payment not completed'} (${checkoutError})`
-              : verification.message ||
-                'Payment is still pending. You can sync or retry it from your dashboard.',
-          });
-        }
+      if (verification.success) {
+        setFeedback({
+          kind: 'ok',
+          message: `Payment verified for ${plan.name}. Your access is now active.`,
+        });
+        apiFetch<Subscription[]>('/api/v1/subscriptions/me/active')
+          .then((data) => setActiveSubs(data))
+          .catch(() => {});
       } else {
-        const sub = await apiFetch<CreateSubscriptionResponse>(
-          '/api/v1/subscriptions',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              planId: plan.id,
-              phone: trimmedPhone,
-              name: customerName,
-            }),
-          },
-        );
-
-        if (!sub.subscriptionSessionId) {
-          setFeedback({
-            kind: 'warn',
-            message:
-              'Mandate created without a session ID. Sync it from your dashboard.',
-          });
-          return;
-        }
-
-        const Cashfree = await loadCashfree();
-        await Cashfree({ mode: sub.environment }).subscriptionsCheckout({
-          subsSessionId: sub.subscriptionSessionId,
-          redirectTarget: '_self',
+        setFeedback({
+          kind: 'warn',
+          message: checkoutError
+            ? `${verification.message || 'Payment not completed'} (${checkoutError})`
+            : verification.message ||
+              'Payment is still pending. You can sync or retry it from your dashboard.',
         });
       }
     } catch (err) {
@@ -264,6 +253,9 @@ export default function PricingSection({
             : plans.map((plan, index) => {
                 const meta = getPlanMeta(plan, index);
                 const isBusy = busyPlanId === plan.id;
+                const activeForPlan = user
+                  ? activeSubs.find((s) => s.planId === plan.id && s.isCurrentlyActive)
+                  : undefined;
                 return (
                   <div
                     key={plan.id}
@@ -299,24 +291,23 @@ export default function PricingSection({
 
                     <div className="mt-8 flex flex-col sm:flex-row gap-3">
                       {user ? (
-                        <>
+                        activeForPlan ? (
+                          <Link
+                            href="/dashboard"
+                            className="flex-1 text-center border-4 border-black py-3.5 px-4 bg-volt text-black font-space text-[11px] font-bold uppercase tracking-[0.1em] shadow-s4 hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"
+                          >
+                            Active Plan · Manage →
+                          </Link>
+                        ) : (
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => startPlanAction(plan, 'one-time')}
+                            onClick={() => startPlanAction(plan)}
                             className="flex-1 border-4 border-black py-3.5 px-4 bg-black text-white font-space text-[11px] font-bold uppercase tracking-[0.1em] shadow-[4px_4px_0_#CCFF00] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all disabled:opacity-50 cursor-pointer"
                           >
-                            {isBusy ? 'Working…' : 'Buy Once'}
+                            {isBusy ? 'Working…' : 'Buy Plan'}
                           </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => startPlanAction(plan, 'recurring')}
-                            className="flex-1 border-4 border-black py-3.5 px-4 bg-volt text-black font-space text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-black hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
-                          >
-                            {isBusy ? 'Working…' : 'Subscribe'}
-                          </button>
-                        </>
+                        )
                       ) : (
                         <Link
                           href="/login"
@@ -384,9 +375,7 @@ export default function PricingSection({
           >
             <div>
               <span className="inline-block bg-volt border-2 border-black px-2.5 py-0.5 font-space text-[10px] font-bold uppercase mb-3">
-                {pendingCheckout.mode === 'one-time'
-                  ? 'One-Time Checkout'
-                  : 'Recurring Mandate'}
+                One-Time Checkout
               </span>
               <h3
                 id="checkout-modal-title"
@@ -398,6 +387,13 @@ export default function PricingSection({
                   pendingCheckout.plan.currency,
                 )}
               </h3>
+              {activeSubs.length > 0 && (
+                <p className="mt-3 bg-[#fef3c7] border-2 border-black px-3 py-2 font-space text-[11px] font-bold text-[#92400e]">
+                  Note: You already have an active {activeSubs[0]!.plan.name}{' '}
+                  plan until {formatDate(activeSubs[0]!.expiresAt)}. Continuing
+                  will add another pass.
+                </p>
+              )}
             </div>
 
             <label className="block font-space text-[11px] font-bold uppercase">
