@@ -162,7 +162,11 @@ export async function apiFetch<T>(
 }
 
 export function getGoogleLoginUrl(returnTo?: string): string {
-  const base = `${API_URL}/api/v1/auth/google`;
-  if (!returnTo) return base;
-  return `${base}?returnTo=${encodeURIComponent(returnTo)}`;
+  const params = new URLSearchParams();
+  if (returnTo) params.set('returnTo', returnTo);
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    params.set('frontendUrl', window.location.origin);
+  }
+  const qs = params.toString();
+  return `${API_URL}/api/v1/auth/google${qs ? `?${qs}` : ''}`;
 }

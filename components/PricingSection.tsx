@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useOptionalAuth } from '@/components/AuthProvider';
 import BrutalNotice from '@/components/ui/BrutalNotice';
 import { apiFetch } from '@/lib/api';
@@ -52,7 +51,6 @@ export default function PricingSection({
 }: {
   variant?: 'homepage' | 'page';
 }) {
-  const router = useRouter();
   const auth = useOptionalAuth();
   const user = auth?.user ?? null;
 
@@ -94,10 +92,6 @@ export default function PricingSection({
   }, []);
 
   function startPlanAction(plan: Plan, mode: 'one-time' | 'recurring') {
-    if (!user) {
-      router.push('/login');
-      return;
-    }
     setFeedback(null);
     setPendingCheckout({ plan, mode });
   }
@@ -304,26 +298,33 @@ export default function PricingSection({
                     </div>
 
                     <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => startPlanAction(plan, 'one-time')}
-                        className="flex-1 border-4 border-black py-3.5 px-4 bg-black text-white font-space text-[11px] font-bold uppercase tracking-[0.1em] shadow-[4px_4px_0_#CCFF00] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all disabled:opacity-50 cursor-pointer"
-                      >
-                        {isBusy
-                          ? 'Working…'
-                          : user
-                            ? 'Buy Once'
-                            : 'Sign In to Buy'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => startPlanAction(plan, 'recurring')}
-                        className="flex-1 border-4 border-black py-3.5 px-4 bg-volt text-black font-space text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-black hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
-                      >
-                        {isBusy ? 'Working…' : 'Subscribe'}
-                      </button>
+                      {user ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => startPlanAction(plan, 'one-time')}
+                            className="flex-1 border-4 border-black py-3.5 px-4 bg-black text-white font-space text-[11px] font-bold uppercase tracking-[0.1em] shadow-[4px_4px_0_#CCFF00] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {isBusy ? 'Working…' : 'Buy Once'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => startPlanAction(plan, 'recurring')}
+                            className="flex-1 border-4 border-black py-3.5 px-4 bg-volt text-black font-space text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-black hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            {isBusy ? 'Working…' : 'Subscribe'}
+                          </button>
+                        </>
+                      ) : (
+                        <Link
+                          href="/login"
+                          className="flex-1 text-center border-4 border-black py-3.5 px-4 bg-black text-white font-space text-[11px] font-bold uppercase tracking-[0.1em] shadow-[4px_4px_0_#CCFF00] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"
+                        >
+                          Sign In to Get Started →
+                        </Link>
+                      )}
                     </div>
                   </div>
                 );

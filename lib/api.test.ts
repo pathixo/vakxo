@@ -7,9 +7,11 @@ describe('api client', () => {
   });
 
   it('builds Google login URL from backend origin', () => {
-    expect(getGoogleLoginUrl()).toMatch(/\/api\/v1\/auth\/google$/);
+    expect(getGoogleLoginUrl()).toMatch(
+      /\/api\/v1\/auth\/google(\?frontendUrl=.*)?$/,
+    );
     expect(getGoogleLoginUrl('/pricing')).toMatch(
-      /\/api\/v1\/auth\/google\?returnTo=%2Fpricing$/,
+      /\/api\/v1\/auth\/google\?returnTo=%2Fpricing/,
     );
   });
 
