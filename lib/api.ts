@@ -26,7 +26,7 @@ export function getStoredAccessToken(): string | null {
   }
 }
 
-function getStoredRefreshToken(): string | null {
+export function getStoredRefreshToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     return window.sessionStorage.getItem(REFRESH_KEY);
@@ -75,7 +75,7 @@ export async function refreshSession(): Promise<boolean> {
     })
       .then(async (res) => {
         if (!res.ok) {
-          clearStoredTokens();
+          if (res.status === 401) clearStoredTokens();
           return false;
         }
         const data = (await res.json().catch(() => null)) as {
@@ -95,7 +95,16 @@ export async function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
-export async function exchangeAuthCode(code: string): Promise<void> {
+let exchange: { code: string; promise: Promise<void> } | undefined;
+
+export function exchangeAuthCode(code: string): Promise<void> {
+  if (exchange?.code === code) return exchange.promise;
+  const promise = exchangeCode(code);
+  exchange = { code, promise };
+  return promise;
+}
+
+async function exchangeCode(code: string): Promise<void> {
   const res = await fetch(`${API_URL}/api/v1/auth/exchange`, {
     method: 'POST',
     credentials: 'include',
@@ -137,6 +146,7 @@ export async function apiFetch<T>(
     };
   };
 
+  const attemptedToken = getStoredAccessToken();
   let res = await fetch(`${API_URL}${path}`, buildConfig());
 
   if (
@@ -144,7 +154,8 @@ export async function apiFetch<T>(
     !path.startsWith('/api/v1/auth/refresh') &&
     !path.startsWith('/api/v1/auth/exchange')
   ) {
-    if (await refreshSession()) {
+    const currentToken = getStoredAccessToken();
+    if ((currentToken && currentToken !== attemptedToken) || (await refreshSession())) {
       res = await fetch(`${API_URL}${path}`, buildConfig());
     }
   }
@@ -170,3 +181,4 @@ export function getGoogleLoginUrl(returnTo?: string): string {
   const qs = params.toString();
   return `${API_URL}/api/v1/auth/google${qs ? `?${qs}` : ''}`;
 }
+

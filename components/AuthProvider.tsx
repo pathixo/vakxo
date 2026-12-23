@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { apiFetch, clearStoredTokens } from '@/lib/api';
+import { apiFetch, clearStoredTokens, getStoredRefreshToken } from '@/lib/api';
 import type { User } from '@/types/api';
 
 interface AuthContextValue {
@@ -39,6 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (window.location.pathname === '/auth/callback' && new URLSearchParams(window.location.search).has('code')) {
+      return;
+    }
     let active = true;
     apiFetch<User>('/api/v1/auth/me')
       .then((me) => {
@@ -59,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiFetch<{ message: string }>('/api/v1/auth/logout', {
         method: 'POST',
+        body: JSON.stringify({ refreshToken: getStoredRefreshToken() ?? undefined }),
       });
     } catch {
       // Always clear local state even if the session was already revoked.
@@ -88,3 +92,4 @@ export function useAuth(): AuthContextValue {
 export function useOptionalAuth(): AuthContextValue | undefined {
   return useContext(AuthContext);
 }
+

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiFetch, getGoogleLoginUrl } from './api';
+import { apiFetch, exchangeAuthCode, getGoogleLoginUrl } from './api';
 
 describe('api client', () => {
   afterEach(() => {
@@ -13,6 +13,15 @@ describe('api client', () => {
     expect(getGoogleLoginUrl('/pricing')).toMatch(
       /\/api\/v1\/auth\/google\?returnTo=%2Fpricing/,
     );
+  });
+
+  it('exchanges the same callback code only once across remounts', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ accessToken: 'access', refreshToken: 'refresh' })),
+    );
+    await Promise.all([exchangeAuthCode('test-code'), exchangeAuthCode('test-code')]);
+    await exchangeAuthCode('test-code');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('includes credentials and retries once after 401 refresh', async () => {
@@ -35,3 +44,4 @@ describe('api client', () => {
     expect(fetchMock.mock.calls[1]?.[0]).toMatch(/\/api\/v1\/auth\/refresh$/);
   });
 });
+
