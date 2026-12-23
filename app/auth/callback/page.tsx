@@ -22,17 +22,22 @@ function AuthCallbackContent() {
       ? exchangeAuthCode(code).then(() => refreshUser())
       : refreshUser();
 
+    let active = true;
     complete
       .then((me) => {
+        if (!active) return;
         if (me) {
           router.replace('/dashboard');
         } else {
           router.replace('/login?error=session_failed');
         }
       })
-      .catch(() => {
-        router.replace('/login?error=session_failed');
+      .catch(async () => {
+        if (!active) return;
+        await refreshUser();
+        if (active) router.replace('/login?error=session_failed');
       });
+    return () => { active = false; };
   }, [router, searchParams, refreshUser]);
 
   return (
@@ -63,3 +68,4 @@ export default function AuthCallbackPage() {
     </Suspense>
   );
 }
+
